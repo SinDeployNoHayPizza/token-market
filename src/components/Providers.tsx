@@ -1,11 +1,14 @@
 'use client';
 
 import { SessionProvider } from 'next-auth/react';
+import { Web3Provider } from '@/src/lib/web3/provider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      {children}
+      <Web3Provider>
+        {children}
+      </Web3Provider>
     </SessionProvider>
   );
 }
