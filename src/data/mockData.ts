@@ -3,6 +3,7 @@ export const navigation = [
   { label: 'DEX', href: '/dex' },
   { label: 'Trade', href: '/trade' },
   { label: 'Wallet', href: '/wallet' },
+  { label: 'Dashboard', href: '/dashboard' },
 ];
 
 export const cryptoPrices = [
