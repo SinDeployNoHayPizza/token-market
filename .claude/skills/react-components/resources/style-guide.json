@@ -1,0 +1,35 @@
+{
+  "theme": {
+    "colors": {
+      "primary": "#0066FF",
+      "secondary": "#00D4FF",
+      "background": {
+        "primary": "#000000",
+        "secondary": "#1A1A1A",
+        "elevated": "#252525"
+      },
+      "text": {
+        "primary": "#FFFFFF",
+        "secondary": "#B0B0B0",
+        "muted": "#666666"
+      },
+      "accent": {
+        "blue": "#0066FF",
+        "cyan": "#00D4FF",
+        "green": "#00C853",
+        "red": "#FF3D00"
+      }
+    },
+    "typography": {
+      "display": [
+        "Inter",
+        "sans-serif"
+      ],
+      "icons": "Material Symbols Outlined"
+    },
+    "spacing": {
+      "header-h": "72px",
+      "container-max": "1280px"
+    }
+  }
+}
