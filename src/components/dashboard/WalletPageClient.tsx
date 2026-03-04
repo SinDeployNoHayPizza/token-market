@@ -249,7 +249,14 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
               )}
             </button>
 
-            <div className="mt-2">
+            {isConnected && (
+              <p className="text-[#00D4FF] text-xs mt-2 text-center">
+                Wallet conectada: {connectedAddress?.slice(0, 6)}...{connectedAddress?.slice(-4)}
+              </p>
+            )}
+
+            <div className="mt-3">
+              <p className="text-[#666666] text-xs mb-2">¿Otra wallet? Conectá y añadí otra:</p>
               <ConnectButton />
             </div>
 
