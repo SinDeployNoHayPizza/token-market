@@ -239,21 +239,19 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
               ) : isConnected && connectedAddress ? (
                 <>
                   <Plus size={18} className="mr-2" />
-                  Añadir wallet conectada
+                  Añadir esta wallet
                 </>
               ) : (
                 <>
                   <Wallet size={18} className="mr-2" />
-                  Conectar wallet primero
+                  Conecta una wallet
                 </>
               )}
             </button>
 
-            {!isConnected && (
-              <div className="mt-2">
-                <ConnectButton />
-              </div>
-            )}
+            <div className="mt-2">
+              <ConnectButton />
+            </div>
 
             <p className="text-[#666666] text-xs">
               Conecta tu wallet con el botón de RainbowKit y luego añade aquí para asociarla a tu cuenta.
