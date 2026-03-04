@@ -101,6 +101,7 @@ Este archivo resume **de qué va el proyecto, cómo está montado y qué reglas 
 
 - `DATABASE_URL`: conexión a Postgres (Neon).
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: OAuth de Google.
+- `ALCHEMY_API_KEY`: API key para Alchemy (RPC + endpoints de tokens/balances).
 - `NEXTAUTH_URL`: URL base de la app (para callbacks).
 - `NEXTAUTH_SECRET`: secreto de NextAuth.
 - `NEXT_PUBLIC_APP_NAME`: nombre de la app mostrado en RainbowKit.
