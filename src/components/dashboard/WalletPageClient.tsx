@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount, useConnectModal } from 'wagmi';
+import { useAccount } from 'wagmi';
 import { Wallet, RefreshCw, CheckCircle, XCircle, Copy, ExternalLink, Plus, Trash2, Star } from 'lucide-react';
 import { ConnectButton } from '@rainbow-me/rainbowkit';
 
@@ -17,7 +17,6 @@ interface WalletPageProps {
 
 export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) {
   const { address: connectedAddress, isConnected } = useAccount();
-  const { openConnectModal } = useConnectModal();
   const [wallets, setWallets] = useState<WalletData[]>(initialWallets);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -251,14 +250,9 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
             </button>
 
             {!isConnected && (
-              <button
-                type="button"
-                onClick={() => openConnectModal?.()}
-                className="w-full inline-flex items-center justify-center px-4 py-3 rounded-lg bg-[#1A1A1A] border border-[#0066FF] hover:bg-[#0066FF]/20 text-sm font-semibold text-[#0066FF] transition-colors mt-2"
-              >
-                <Wallet size={18} className="mr-2" />
-                Conectar Wallet
-              </button>
+              <div className="mt-2">
+                <ConnectButton />
+              </div>
             )}
 
             <p className="text-[#666666] text-xs">
