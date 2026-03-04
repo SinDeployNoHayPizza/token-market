@@ -1,5 +1,25 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Configuración Requerida
+
+### Imágenes remotas
+
+Si usas autenticación con Google OAuth, debes agregar el hostname de Google a la configuración de `next/image`:
+
+```ts
+// next.config.ts
+images: {
+  remotePatterns: [
+    {
+      protocol: 'https',
+      hostname: 'lh3.googleusercontent.com',
+    },
+  ],
+}
+```
+
+Sin esta configuración, las imágenes de perfil de usuarios que inician sesión con Google provocarán errores runtime.
+
 ## Getting Started
 
 First, run the development server:
