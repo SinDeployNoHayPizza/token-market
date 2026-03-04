@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount } from 'wagmi';
+import { useAccount, useConnectModal } from 'wagmi';
 import { Wallet, RefreshCw, CheckCircle, XCircle, Copy, ExternalLink, Plus, Trash2, Star } from 'lucide-react';
+import { ConnectButton } from '@rainbow-me/rainbowkit';
 
 interface WalletData {
   address: string;
@@ -16,6 +17,7 @@ interface WalletPageProps {
 
 export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) {
   const { address: connectedAddress, isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
   const [wallets, setWallets] = useState<WalletData[]>(initialWallets);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -235,13 +237,29 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
                   <RefreshCw size={18} className="animate-spin mr-2" />
                   Guardando...
                 </>
-              ) : (
+              ) : isConnected && connectedAddress ? (
                 <>
                   <Plus size={18} className="mr-2" />
                   Añadir wallet conectada
                 </>
+              ) : (
+                <>
+                  <Wallet size={18} className="mr-2" />
+                  Conectar wallet primero
+                </>
               )}
             </button>
+
+            {!isConnected && (
+              <button
+                type="button"
+                onClick={() => openConnectModal?.()}
+                className="w-full inline-flex items-center justify-center px-4 py-3 rounded-lg bg-[#1A1A1A] border border-[#0066FF] hover:bg-[#0066FF]/20 text-sm font-semibold text-[#0066FF] transition-colors mt-2"
+              >
+                <Wallet size={18} className="mr-2" />
+                Conectar Wallet
+              </button>
+            )}
 
             <p className="text-[#666666] text-xs">
               Conecta tu wallet con el botón de RainbowKit y luego añade aquí para asociarla a tu cuenta.
