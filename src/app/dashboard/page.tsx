@@ -5,6 +5,23 @@ import { db } from '@/src/lib/db';
 import { users } from '@/src/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { Wallet, TrendingUp, Users, Activity } from 'lucide-react';
+import { WalletStatus } from '@/src/components/dashboard/WalletStatus';
+
+interface WalletData {
+  address: string;
+  nickname?: string;
+  isPrimary?: boolean;
+}
+
+function parseWallets(walletAddress: string | null): WalletData[] {
+  if (!walletAddress) return [];
+  try {
+    const parsed = JSON.parse(walletAddress);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export default async function DashboardOverviewPage() {
   const session = await getServerSession(authOptions);
@@ -17,7 +34,7 @@ export default async function DashboardOverviewPage() {
     where: eq(users.id, session.user.id),
   });
 
-  const hasWallet = !!dbUser?.walletAddress;
+  const wallets = parseWallets(dbUser?.walletAddress ?? null);
 
   return (
     <div className="space-y-6">
@@ -56,37 +73,7 @@ export default async function DashboardOverviewPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-2xl p-6">
           <h2 className="text-lg font-semibold text-white mb-4">Estado de Wallet</h2>
-          {hasWallet ? (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                <span className="text-green-400 text-sm">Wallet conectada</span>
-              </div>
-              <p className="text-[#B0B0B0] text-sm font-mono break-all">{dbUser?.walletAddress}</p>
-              <a
-                href="/dashboard/wallet"
-                className="inline-block mt-2 text-sm text-[#0066FF] hover:text-[#0052CC] transition-colors"
-              >
-                Gestionar wallet →
-              </a>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
-                <span className="text-yellow-400 text-sm">Sin wallet asociada</span>
-              </div>
-              <p className="text-[#666666] text-sm">
-                Conecta tu wallet para acceder a todas las funcionalidades del dashboard.
-              </p>
-              <a
-                href="/dashboard/wallet"
-                className="inline-block mt-2 text-sm text-[#0066FF] hover:text-[#0052CC] transition-colors"
-              >
-                Conectar wallet →
-              </a>
-            </div>
-          )}
+          <WalletStatus wallets={wallets} />
         </div>
 
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-2xl p-6">
