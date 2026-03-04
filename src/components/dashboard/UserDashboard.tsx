@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Session } from 'next-auth';
 import { useAccount } from 'wagmi';
+import Image from 'next/image';
 
 interface UserDashboardProps {
   user: Session['user'];
@@ -54,10 +55,12 @@ export function UserDashboard({ user }: UserDashboardProps) {
               <h2 className="text-sm font-semibold text-white">Profile</h2>
               <div className="flex items-center gap-3">
                 {user.image ? (
-                  <img
+                  <Image
                     src={user.image}
                     alt={user.name || 'User avatar'}
-                    className="w-10 h-10 rounded-full"
+                    width={40}
+                    height={40}
+                    className="rounded-full"
                   />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-linear-to-br from-[#0066FF] to-[#00D4FF] flex items-center justify-center text-white text-sm font-semibold">
