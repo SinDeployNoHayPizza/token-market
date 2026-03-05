@@ -1,4 +1,4 @@
-import { integer, numeric, pgTable, text, timestamp, primaryKey } from 'drizzle-orm/pg-core';
+import { integer, jsonb, numeric, pgTable, text, timestamp, primaryKey } from 'drizzle-orm/pg-core';
 
 export const tokenPrices = pgTable('token_prices', {
   symbol: text('symbol').primaryKey(),
@@ -6,8 +6,9 @@ export const tokenPrices = pgTable('token_prices', {
   price: numeric('price', { precision: 30, scale: 8 }).notNull(),
   currency: text('currency').notNull().default('USD'),
   change24h: numeric('change24h', { precision: 10, scale: 4 }),
+  marketCap: numeric('market_cap', { precision: 30, scale: 2 }),
   lastUpdatedAt: timestamp('lastUpdatedAt', { mode: 'date' }).notNull(),
-  priceHistory: text('price_history'), // JSON array de precios para el mini gráfico
+  priceHistory: jsonb('price_history').$type<Record<string, number[]>>().default({}),
 });
 
 export const users = pgTable('user', {

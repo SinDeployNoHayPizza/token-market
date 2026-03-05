@@ -2,23 +2,27 @@
 
 import { useEffect, useState, useCallback } from 'react';
 
+type Interval = '5m' | '1h';
+
 interface TokenPriceData {
   symbol: string;
   name: string;
   price: string;
   currency: string;
   change24h: number | null;
+  marketCap: number | null;
   lastUpdatedAt: string;
   priceHistory: number[];
 }
 
 interface ApiResponse {
   data: TokenPriceData[];
+  interval: Interval;
   cached: boolean;
   lastUpdated: string | null;
 }
 
-const SYMBOLS_ORDER = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA'];
+const INITIAL_DISPLAY_COUNT = 10;
 
 const MiniGraph: React.FC<{ data: number[]; positive: boolean }> = ({ data, positive }) => {
   if (!data || data.length === 0) {
@@ -74,8 +78,8 @@ const SkeletonRow: React.FC = () => (
   </tr>
 );
 
-async function fetchPrices(): Promise<TokenPriceData[]> {
-  const response = await fetch('/api/prices', {
+async function fetchPrices(interval: Interval): Promise<TokenPriceData[]> {
+  const response = await fetch(`/api/prices?interval=${interval}`, {
     next: { revalidate: 30 },
   });
   
@@ -87,30 +91,57 @@ async function fetchPrices(): Promise<TokenPriceData[]> {
   return json.data;
 }
 
-async function refreshPrices(): Promise<void> {
-  await fetch('/api/prices/refresh', {
+async function refreshPrices(interval: Interval): Promise<void> {
+  await fetch(`/api/prices/refresh?interval=${interval}`, {
     method: 'POST',
   });
 }
+
+const IntervalSelector: React.FC<{
+  value: Interval;
+  onChange: (value: Interval) => void;
+  disabled?: boolean;
+}> = ({ value, onChange, disabled }) => (
+  <div className="flex rounded-md overflow-hidden border border-[#252525]">
+    <button
+      onClick={() => onChange('5m')}
+      disabled={disabled}
+      className={`px-3 py-1.5 text-xs transition-colors ${
+        value === '5m'
+          ? 'bg-[#0066FF] text-white'
+          : 'bg-[#1A1A1A] text-[#B0B0B0] hover:bg-[#252525]'
+      } disabled:opacity-50`}
+    >
+      5m
+    </button>
+    <button
+      onClick={() => onChange('1h')}
+      disabled={disabled}
+      className={`px-3 py-1.5 text-xs transition-colors ${
+        value === '1h'
+          ? 'bg-[#0066FF] text-white'
+          : 'bg-[#1A1A1A] text-[#B0B0B0] hover:bg-[#252525]'
+      } disabled:opacity-50`}
+    >
+      1h
+    </button>
+  </div>
+);
 
 export const LiveMarketTable: React.FC<{ className?: string }> = ({ className = '' }) => {
   const [tokens, setTokens] = useState<TokenPriceData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [interval, setInterval] = useState<Interval>('1h');
+  const [showAll, setShowAll] = useState(false);
 
-  const loadPrices = useCallback(async () => {
+  const loadPrices = useCallback(async (int: Interval) => {
     try {
       setError(null);
-      const data = await fetchPrices();
+      const data = await fetchPrices(int);
       
-      const sortedData = [...data].sort((a, b) => {
-        const aIndex = SYMBOLS_ORDER.indexOf(a.symbol);
-        const bIndex = SYMBOLS_ORDER.indexOf(b.symbol);
-        return aIndex - bIndex;
-      });
-      
-      setTokens(sortedData);
+      setTokens(data);
       if (data[0]?.lastUpdatedAt) {
         setLastUpdated(new Date(data[0].lastUpdatedAt));
       }
@@ -123,18 +154,30 @@ export const LiveMarketTable: React.FC<{ className?: string }> = ({ className = 
   }, []);
 
   useEffect(() => {
-    loadPrices();
-  }, [loadPrices]);
+    setLoading(true);
+    setShowAll(false);
+    loadPrices(interval);
+  }, [interval, loadPrices]);
 
   const handleRefresh = useCallback(async () => {
     setLoading(true);
     try {
-      await refreshPrices();
-      await loadPrices();
+      await refreshPrices(interval);
+      await loadPrices(interval);
     } catch (err) {
       console.error('Error refreshing prices:', err);
     }
-  }, [loadPrices]);
+  }, [interval, loadPrices]);
+
+  const handleIntervalChange = useCallback((newInterval: Interval) => {
+    if (newInterval !== interval) {
+      setInterval(newInterval);
+    }
+  }, [interval]);
+
+  const handleToggleShowAll = useCallback(() => {
+    setShowAll(prev => !prev);
+  }, []);
 
   const formatPrice = (price: string): string => {
     const num = parseFloat(price);
@@ -147,12 +190,20 @@ export const LiveMarketTable: React.FC<{ className?: string }> = ({ className = 
     return num.toFixed(4);
   };
 
+  const displayedTokens = showAll ? tokens : tokens.slice(0, INITIAL_DISPLAY_COUNT);
+  const hasMore = tokens.length > INITIAL_DISPLAY_COUNT;
+
   return (
     <section className={`bg-[#1A1A1A] py-16 ${className}`}>
       <div className="max-w-[1280px] mx-auto px-6">
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-2xl font-bold text-white">Market Overview</h2>
           <div className="flex items-center gap-4">
+            <IntervalSelector
+              value={interval}
+              onChange={handleIntervalChange}
+              disabled={loading}
+            />
             {lastUpdated && (
               <span className="text-xs text-[#666666]">
                 Updated: {lastUpdated.toLocaleTimeString()}
@@ -186,11 +237,11 @@ export const LiveMarketTable: React.FC<{ className?: string }> = ({ className = 
             </thead>
             <tbody>
               {loading ? (
-                Array.from({ length: 6 }).map((_, i) => (
+                Array.from({ length: showAll ? tokens.length : INITIAL_DISPLAY_COUNT }).map((_, i) => (
                   <SkeletonRow key={i} />
                 ))
               ) : (
-                tokens.map((crypto) => (
+                displayedTokens.map((crypto) => (
                   <tr
                     key={crypto.symbol}
                     className="border-b border-[#252525] hover:bg-[#252525] transition-colors cursor-pointer"
@@ -224,6 +275,17 @@ export const LiveMarketTable: React.FC<{ className?: string }> = ({ className = 
             </tbody>
           </table>
         </div>
+
+        {hasMore && !loading && (
+          <div className="mt-4 text-center">
+            <button
+              onClick={handleToggleShowAll}
+              className="px-4 py-2 text-sm bg-[#252525] text-[#B0B0B0] rounded hover:bg-[#303030] transition-colors"
+            >
+              {showAll ? 'Show less' : `Show more (${tokens.length - INITIAL_DISPLAY_COUNT} more)`}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

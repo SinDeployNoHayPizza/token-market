@@ -1,12 +1,21 @@
 import { NextResponse } from 'next/server';
-import { refreshTokenPrices, isCacheStale } from '@/src/lib/prices/fetch';
+import { refreshTokenPrices, type Interval } from '@/src/lib/prices/fetch';
 
 const MIN_REFRESH_INTERVAL_MS = 10000;
+
+const VALID_INTERVALS: Interval[] = ['5m', '1h'];
 
 let lastRefreshTime = 0;
 let refreshInProgress = false;
 
-export async function POST() {
+export async function POST(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const intervalParam = searchParams.get('interval');
+  
+  const interval: Interval = (intervalParam && VALID_INTERVALS.includes(intervalParam as Interval))
+    ? intervalParam as Interval
+    : '1h';
+
   const now = Date.now();
   
   if (refreshInProgress) {
@@ -28,9 +37,9 @@ export async function POST() {
     refreshInProgress = true;
     lastRefreshTime = now;
     
-    await refreshTokenPrices();
+    await refreshTokenPrices(interval);
     
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, interval });
   } catch (error) {
     console.error('[Prices/refresh] Error:', error);
     return NextResponse.json(

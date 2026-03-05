@@ -1,20 +1,46 @@
 import { db } from '@/src/lib/db';
 import { tokenPrices } from '@/src/lib/db/schema';
-import { eq, desc } from 'drizzle-orm';
-import { sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 const ALCHEMY_API_URL = 'https://api.g.alchemy.com/prices/v1';
 
-const SYMBOLS_TO_FETCH = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA'];
+const SYMBOLS_TO_FETCH = [
+  'BTC', 'ETH', 'USDT', 'USDC', 'BNB',
+  'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX',
+  'DOT', 'POL', 'LINK', 'UNI', 'ATOM',
+  'LTC', 'TRX', 'NEAR', 'APT', 'OP',
+  'ARB', 'DAI', 'BUSD', 'TUSD', 'USDP'
+];
 
 const TOKEN_NAMES: Record<string, string> = {
   BTC: 'Bitcoin',
   ETH: 'Ethereum',
-  SOL: 'Solana',
+  USDT: 'Tether',
+  USDC: 'USD Coin',
   BNB: 'BNB',
+  SOL: 'Solana',
   XRP: 'XRP',
   ADA: 'Cardano',
+  DOGE: 'Dogecoin',
+  AVAX: 'Avalanche',
+  DOT: 'Polkadot',
+  MATIC: 'Polygon',
+  LINK: 'Chainlink',
+  UNI: 'Uniswap',
+  ATOM: 'Cosmos',
+  LTC: 'Litecoin',
+  TRX: 'TRON',
+  NEAR: 'NEAR Protocol',
+  APT: 'Aptos',
+  OP: 'Optimism',
+  ARB: 'Arbitrum',
+  DAI: 'Dai',
+  BUSD: 'Binance USD',
+  TUSD: 'TrueUSD',
+  USDP: 'Pax Dollar',
 };
+
+export type Interval = '5m' | '1h';
 
 export interface TokenPriceData {
   symbol: string;
@@ -22,6 +48,7 @@ export interface TokenPriceData {
   price: string;
   currency: string;
   change24h: number | null;
+  marketCap: number | null;
   lastUpdatedAt: Date;
   priceHistory: number[];
 }
@@ -36,6 +63,10 @@ export interface AlchemyTokenPrice {
   error: string | null;
 }
 
+export interface AlchemyTokenPriceWithMarket extends AlchemyTokenPrice {
+  marketCap?: string;
+}
+
 async function getAlchemyApiKey(): Promise<string> {
   const apiKey = process.env.ALCHEMY_API_KEY;
   if (!apiKey) {
@@ -44,17 +75,19 @@ async function getAlchemyApiKey(): Promise<string> {
   return apiKey;
 }
 
-async function fetchCurrentPrices(): Promise<AlchemyTokenPrice[]> {
+async function fetchCurrentPrices(): Promise<AlchemyTokenPriceWithMarket[]> {
   const apiKey = await getAlchemyApiKey();
-  const symbolsParam = SYMBOLS_TO_FETCH.join(',');
-  
+
+  const params = new URLSearchParams();
+  SYMBOLS_TO_FETCH.forEach(symbol => params.append('symbols', symbol));
+  const queryString = params.toString();
+
   const response = await fetch(
-    `${ALCHEMY_API_URL}/${apiKey}/tokens/by-symbol?symbols=${symbolsParam}`,
+    `${ALCHEMY_API_URL}/${apiKey}/tokens/by-symbol?${queryString}`,
     {
       headers: {
         'Authorization': `Bearer ${apiKey}`,
       },
-      next: { revalidate: 0 },
     }
   );
 
@@ -64,14 +97,27 @@ async function fetchCurrentPrices(): Promise<AlchemyTokenPrice[]> {
   }
 
   const data = await response.json();
-  return data.data as AlchemyTokenPrice[];
+  return data.data as AlchemyTokenPriceWithMarket[];
 }
 
-async function fetchHistoricalPrice(symbol: string): Promise<number[]> {
+async function fetchHistoricalPrice(symbol: string, interval: Interval): Promise<number[]> {
   const apiKey = await getAlchemyApiKey();
-  
+
   const now = new Date();
-  const startTime = new Date(now.getTime() - 24 * 60 * 60 * 1000); // 24 horas atrás
+  let startTime: Date;
+  let maxDataPoints: number;
+
+  switch (interval) {
+    case '5m':
+      startTime = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      maxDataPoints = 288;
+      break;
+    case '1h':
+    default:
+      startTime = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      maxDataPoints = 24;
+      break;
+  }
 
   const response = await fetch(
     `${ALCHEMY_API_URL}/${apiKey}/tokens/historical`,
@@ -85,38 +131,38 @@ async function fetchHistoricalPrice(symbol: string): Promise<number[]> {
         symbol: symbol,
         startTime: startTime.toISOString(),
         endTime: now.toISOString(),
-        interval: '2h',
+        interval: interval,
         withMarketData: false,
       }),
-      next: { revalidate: 0 },
     }
   );
 
   if (!response.ok) {
-    console.error(`Failed to fetch historical price for ${symbol}: ${response.status}`);
+    const errorText = await response.text();
+    console.error(`Failed to fetch historical price for ${symbol} (${interval}): ${response.status} - ${errorText}`);
     return generateFallbackHistory(parseFloat((await getLatestPrice(symbol))?.price || '0'));
   }
 
   const data = await response.json();
   const prices = data.data?.map((item: { value: string }) => parseFloat(item.value)) || [];
-  
+
   if (prices.length === 0) {
     return generateFallbackHistory(parseFloat((await getLatestPrice(symbol))?.price || '0'));
   }
-  
-  return prices;
+
+  return prices.slice(-maxDataPoints);
 }
 
 function generateFallbackHistory(currentPrice: number): number[] {
   const history: number[] = [];
   const variation = currentPrice * 0.03;
-  
+
   for (let i = 0; i < 12; i++) {
     const randomVariation = (Math.random() - 0.5) * variation;
     history.push(currentPrice + randomVariation);
   }
   history.push(currentPrice);
-  
+
   return history.sort((a, b) => a - b);
 }
 
@@ -126,26 +172,26 @@ async function getLatestPrice(symbol: string): Promise<{ price: string } | null>
     .from(tokenPrices)
     .where(eq(tokenPrices.symbol, symbol))
     .limit(1);
-  
+
   return result[0] || null;
 }
 
 function calculateChange24h(historicalPrices: number[]): number | null {
   if (historicalPrices.length < 2) return null;
-  
+
   const firstPrice = historicalPrices[0];
   const lastPrice = historicalPrices[historicalPrices.length - 1];
-  
+
   if (firstPrice === 0) return null;
-  
+
   return ((lastPrice - firstPrice) / firstPrice) * 100;
 }
 
-export async function refreshTokenPrices(): Promise<void> {
-  console.log('[Prices] Starting price refresh from Alchemy...');
-  
+export async function refreshTokenPrices(interval: Interval = '1h'): Promise<void> {
+  console.log(`[Prices] Starting price refresh from Alchemy (interval: ${interval})...`);
+
   const currentPrices = await fetchCurrentPrices();
-  
+
   for (const tokenData of currentPrices) {
     if (tokenData.error) {
       console.warn(`[Prices] Error for ${tokenData.symbol}: ${tokenData.error}`);
@@ -155,9 +201,21 @@ export async function refreshTokenPrices(): Promise<void> {
     const priceInfo = tokenData.prices[0];
     if (!priceInfo) continue;
 
-    const historicalPrices = await fetchHistoricalPrice(tokenData.symbol);
+    const historicalPrices = await fetchHistoricalPrice(tokenData.symbol, interval);
     const change24h = calculateChange24h(historicalPrices);
-    
+
+    const existing = await db
+      .select({ priceHistory: tokenPrices.priceHistory })
+      .from(tokenPrices)
+      .where(eq(tokenPrices.symbol, tokenData.symbol))
+      .limit(1);
+
+    const currentHistory = existing[0]?.priceHistory || {};
+    const updatedHistory = {
+      ...currentHistory,
+      [interval]: historicalPrices,
+    };
+
     await db
       .insert(tokenPrices)
       .values({
@@ -166,8 +224,9 @@ export async function refreshTokenPrices(): Promise<void> {
         price: priceInfo.value,
         currency: priceInfo.currency,
         change24h: change24h ? change24h.toFixed(4) : null,
+        marketCap: tokenData.marketCap ? tokenData.marketCap : null,
         lastUpdatedAt: new Date(priceInfo.lastUpdatedAt),
-        priceHistory: JSON.stringify(historicalPrices),
+        priceHistory: updatedHistory,
       })
       .onConflictDoUpdate({
         target: tokenPrices.symbol,
@@ -175,29 +234,31 @@ export async function refreshTokenPrices(): Promise<void> {
           price: priceInfo.value,
           currency: priceInfo.currency,
           change24h: change24h ? change24h.toFixed(4) : null,
+          marketCap: tokenData.marketCap ? tokenData.marketCap : null,
           lastUpdatedAt: new Date(priceInfo.lastUpdatedAt),
-          priceHistory: JSON.stringify(historicalPrices),
+          priceHistory: updatedHistory,
         },
       });
   }
-  
+
   console.log('[Prices] Price refresh completed');
 }
 
-export async function getTokenPricesFromDB(): Promise<TokenPriceData[]> {
+export async function getTokenPricesFromDB(interval: Interval = '1h'): Promise<TokenPriceData[]> {
   const results = await db
     .select()
     .from(tokenPrices)
-    .orderBy(desc(tokenPrices.lastUpdatedAt));
-  
+    .orderBy(tokenPrices.symbol);
+
   return results.map((row) => ({
     symbol: row.symbol,
     name: row.name,
     price: row.price,
     currency: row.currency,
     change24h: row.change24h ? parseFloat(row.change24h) : null,
+    marketCap: row.marketCap ? parseFloat(row.marketCap) : null,
     lastUpdatedAt: row.lastUpdatedAt,
-    priceHistory: row.priceHistory ? JSON.parse(row.priceHistory) : [],
+    priceHistory: row.priceHistory?.[interval] || row.priceHistory?.['1h'] || [],
   }));
 }
 
@@ -206,12 +267,12 @@ export async function isCacheStale(maxAgeSeconds: number = 60): Promise<boolean>
     .select({ lastUpdatedAt: tokenPrices.lastUpdatedAt })
     .from(tokenPrices)
     .limit(1);
-  
+
   if (result.length === 0) return true;
-  
+
   const lastUpdate = new Date(result[0].lastUpdatedAt);
   const now = new Date();
   const ageSeconds = (now.getTime() - lastUpdate.getTime()) / 1000;
-  
+
   return ageSeconds > maxAgeSeconds;
 }
