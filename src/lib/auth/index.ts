@@ -53,11 +53,9 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.email = user.email;
-        // @ts-expect-error walletAddress viene del objeto user personalizado
         token.walletAddress = user.walletAddress ?? null;
       }
       if (account) {
-        // @ts-expect-error access_token está definido en el tipo de la cuenta de OAuth
         token.accessToken = account.access_token;
       }
       return token;

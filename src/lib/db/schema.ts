@@ -1,5 +1,14 @@
-import { integer, pgTable, text, timestamp, primaryKey } from 'drizzle-orm/pg-core';
-import type { AdapterAccountType } from 'next-auth/adapters';
+import { integer, numeric, pgTable, text, timestamp, primaryKey } from 'drizzle-orm/pg-core';
+
+export const tokenPrices = pgTable('token_prices', {
+  symbol: text('symbol').primaryKey(),
+  name: text('name').notNull(),
+  price: numeric('price', { precision: 30, scale: 8 }).notNull(),
+  currency: text('currency').notNull().default('USD'),
+  change24h: numeric('change24h', { precision: 10, scale: 4 }),
+  lastUpdatedAt: timestamp('lastUpdatedAt', { mode: 'date' }).notNull(),
+  priceHistory: text('price_history'), // JSON array de precios para el mini gráfico
+});
 
 export const users = pgTable('user', {
   id: text('id')
@@ -21,7 +30,7 @@ export const accounts = pgTable(
     userId: text('userId')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    type: text('type').$type<AdapterAccountType>().notNull(),
+    type: text('type').notNull(),
     provider: text('provider').notNull(),
     providerAccountId: text('providerAccountId').notNull(),
     refresh_token: text('refresh_token'),
