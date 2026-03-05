@@ -11,7 +11,7 @@ export const users = pgTable('user', {
   image: text('image'),
   // Hash de contraseña para login por email/password
   passwordHash: text('passwordHash'),
-  // Dirección de wallet asociada al usuario (para Web3)
+  // Dirección de wallet asociada al usuario (para Web3) - JSON array de direcciones
   walletAddress: text('walletAddress'),
 });
 
