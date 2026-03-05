@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount } from 'wagmi';
-import { Wallet, RefreshCw, CheckCircle, XCircle, Copy, ExternalLink, Plus, Trash2, Star } from 'lucide-react';
+import { useAccount, useDisconnect } from 'wagmi';
+import { Wallet, RefreshCw, CheckCircle, XCircle, Copy, ExternalLink, Plus, Trash2, Star, LogOut } from 'lucide-react';
 import { ConnectButton } from '@rainbow-me/rainbowkit';
 
 interface WalletData {
@@ -17,6 +17,7 @@ interface WalletPageProps {
 
 export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) {
   const { address: connectedAddress, isConnected } = useAccount();
+  const { disconnect } = useDisconnect();
   const [wallets, setWallets] = useState<WalletData[]>(initialWallets);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
       } else {
         setWallets(updatedWallets);
         setNickname('');
-        setMessage('Wallet añadida correctamente.');
+        setMessage('Wallet guardada. Desconecta esta wallet y conecta otra para añadir más.');
       }
     } catch {
       setError('Error inesperado al guardar la wallet.');
@@ -195,6 +196,13 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
                     <ExternalLink size={16} />
                   </a>
                 </div>
+                <button
+                  onClick={() => disconnect()}
+                  className="mt-3 w-full inline-flex items-center justify-center px-3 py-2 rounded-lg border border-red-500/20 hover:border-red-500 text-red-400 text-sm transition-colors"
+                >
+                  <LogOut size={16} className="mr-2" />
+                  Desconectar wallet
+                </button>
               </div>
             )}
           </div>
@@ -255,9 +263,11 @@ export function WalletPageContent({ wallets: initialWallets }: WalletPageProps) 
               </p>
             )}
 
-            <div className="mt-3">
-              <p className="text-[#666666] text-xs mb-2">¿Otra wallet? Conectá y añadí otra:</p>
-              <ConnectButton />
+            <div className="mt-4 pt-4 border-t border-[#1A1A1A]">
+              <p className="text-[#B0B0B0] text-xs mb-3">¿Otra wallet? Desconecta la actual y conecta otra:</p>
+              <div className="flex justify-center">
+                <ConnectButton />
+              </div>
             </div>
 
             <p className="text-[#666666] text-xs">
