@@ -1,6 +1,6 @@
 import { db } from '@/src/lib/db';
 import { tokenPrices } from '@/src/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 const ALCHEMY_API_URL = 'https://api.g.alchemy.com/prices/v1';
 
@@ -245,10 +245,16 @@ export async function refreshTokenPrices(interval: Interval = '1h'): Promise<voi
 }
 
 export async function getTokenPricesFromDB(interval: Interval = '1h'): Promise<TokenPriceData[]> {
+  const orderByCase = sql`
+    CASE symbol 
+      ${SYMBOLS_TO_FETCH.map((s, i) => sql`WHEN ${s} THEN ${i}`).reduce((acc, curr) => sql`${acc} ${curr}`, sql``)}
+    END
+  `;
+  
   const results = await db
     .select()
     .from(tokenPrices)
-    .orderBy(tokenPrices.symbol);
+    .orderBy(orderByCase);
 
   return results.map((row) => ({
     symbol: row.symbol,
